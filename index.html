@@ -3,31 +3,38 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Running Dashboard</title>
+  <title>Running Analytics Dashboard</title>
+  <meta name="description" content="Dashboard analítico de actividades de running con métricas de distancia, pace, heart rate y elevación.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,500;0,9..40,700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="dashboard">
+  <!-- Skip link for keyboard users -->
+  <a href="#main-content" class="skip-link">Saltar al contenido principal</a>
+
+  <div class="dashboard" id="main-content" role="main">
     <!-- Header -->
-    <header class="header">
+    <header class="header" role="banner">
       <div class="header-left">
-        <svg class="logo" viewBox="0 0 40 40" width="40" height="40">
+        <svg class="logo" viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
           <circle cx="20" cy="20" r="18" fill="none" stroke="#00e676" stroke-width="2"/>
           <path d="M14 26 L18 14 L22 20 L26 12" fill="none" stroke="#00e676" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
         <div>
           <h1>Running Analytics</h1>
-          <p class="header-date" id="headerDate"></p>
+          <p class="header-date" id="headerDate" aria-live="polite"></p>
         </div>
       </div>
       <div class="header-right">
-        <div class="period-selector">
-          <button class="period-btn active" data-period="all">Todo</button>
-          <button class="period-btn" data-period="week">Semana</button>
-          <button class="period-btn" data-period="month">Mes</button>
+        <div class="period-selector" role="group" aria-label="Filtrar por período">
+          <button class="period-btn active" data-period="all" aria-pressed="true">Todo</button>
+          <button class="period-btn" data-period="week" aria-pressed="false">Semana</button>
+          <button class="period-btn" data-period="month" aria-pressed="false">Mes</button>
         </div>
-        <button class="add-btn" id="addActivityBtn" title="Agregar actividad">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5">
+        <button class="add-btn" id="addActivityBtn" aria-label="Agregar nueva actividad">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
             <line x1="12" y1="5" x2="12" y2="19"/>
             <line x1="5" y1="12" x2="19" y2="12"/>
           </svg>
@@ -36,59 +43,58 @@
     </header>
 
     <!-- Summary Cards -->
-    <section class="summary-cards" id="summaryCards">
-      <!-- Filled by JS -->
+    <section class="summary-cards" id="summaryCards" aria-label="Resumen de actividad">
     </section>
 
     <!-- Weekly Progress -->
-    <section class="section">
+    <section class="section" aria-label="Progreso semanal">
       <h2 class="section-title">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#00e676" stroke-width="2">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#00e676" stroke-width="2" aria-hidden="true">
           <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
         </svg>
         Progreso Semanal
       </h2>
       <div class="chart-container">
-        <canvas id="weeklyChart" width="800" height="280"></canvas>
-        <div class="chart-tooltip" id="weeklyTooltip"></div>
+        <canvas id="weeklyChart" width="800" height="280" role="img" aria-label="Gráfico de barras mostrando distancia y tiempo de carrera por día de la semana"></canvas>
+        <div class="chart-tooltip" id="weeklyTooltip" role="tooltip" aria-hidden="true"></div>
       </div>
     </section>
 
     <!-- Two Column Layout -->
     <div class="grid-2">
       <!-- Heart Rate Zones -->
-      <section class="section">
+      <section class="section" aria-label="Zonas de heart rate">
         <h2 class="section-title">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#ff5252" stroke-width="2">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#ff5252" stroke-width="2" aria-hidden="true">
             <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
           </svg>
           Heart Rate Zones
         </h2>
         <div class="chart-container">
-          <canvas id="hrZonesChart" width="400" height="260"></canvas>
+          <canvas id="hrZonesChart" width="400" height="260" role="img" aria-label="Gráfico de donut mostrando distribución de tiempo en zonas de heart rate: recuperación, aeróbico, tempo, umbral y VO2 max"></canvas>
         </div>
       </section>
 
       <!-- Pace Distribution -->
-      <section class="section">
+      <section class="section" aria-label="Distribución de pace">
         <h2 class="section-title">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#7c4dff" stroke-width="2">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#7c4dff" stroke-width="2" aria-hidden="true">
             <circle cx="12" cy="12" r="10"/>
             <polyline points="12 6 12 12 16 14"/>
           </svg>
           Distribución de Pace
         </h2>
         <div class="chart-container">
-          <canvas id="paceChart" width="400" height="260"></canvas>
-          <div class="chart-tooltip" id="paceTooltip"></div>
+          <canvas id="paceChart" width="400" height="260" role="img" aria-label="Gráfico de barras mostrando cuántas carreras hay por rango de pace"></canvas>
+          <div class="chart-tooltip" id="paceTooltip" role="tooltip" aria-hidden="true"></div>
         </div>
       </section>
     </div>
 
     <!-- Elevation Profile -->
-    <section class="section">
+    <section class="section" aria-label="Perfil de elevación">
       <h2 class="section-title">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#ff9100" stroke-width="2">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#ff9100" stroke-width="2" aria-hidden="true">
           <path d="M8 21l4-10 4 10"/>
           <path d="M2 21l6-14 4 8"/>
           <path d="M14 21l4-8 4 8"/>
@@ -96,16 +102,16 @@
         Perfil de Elevación
       </h2>
       <div class="chart-container">
-        <canvas id="elevationChart" width="800" height="200"></canvas>
-        <div class="chart-tooltip" id="elevTooltip"></div>
+        <canvas id="elevationChart" width="800" height="200" role="img" aria-label="Gráfico de línea mostrando el perfil de elevación a lo largo de 15 kilómetros con punto máximo en 340 metros"></canvas>
+        <div class="chart-tooltip" id="elevTooltip" role="tooltip" aria-hidden="true"></div>
       </div>
     </section>
 
     <!-- Recent Activities Table -->
-    <section class="section">
+    <section class="section" aria-label="Actividades recientes">
       <div class="section-header">
         <h2 class="section-title">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#40c4ff" stroke-width="2">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#40c4ff" stroke-width="2" aria-hidden="true">
             <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
             <line x1="16" y1="2" x2="16" y2="6"/>
             <line x1="8" y1="2" x2="8" y2="6"/>
@@ -113,24 +119,23 @@
           </svg>
           Actividades Recientes
         </h2>
-        <span class="activity-count" id="activityCount"></span>
+        <span class="activity-count" id="activityCount" aria-live="polite"></span>
       </div>
       <div class="table-wrapper">
         <table class="activities-table" id="activitiesTable">
           <thead>
             <tr>
-              <th data-sort="date">Fecha <span class="sort-icon"></span></th>
-              <th data-sort="route">Ruta <span class="sort-icon"></span></th>
-              <th data-sort="distance">Distancia <span class="sort-icon"></span></th>
-              <th data-sort="duration">Duración <span class="sort-icon"></span></th>
-              <th data-sort="pace">Pace <span class="sort-icon"></span></th>
-              <th data-sort="hr">HR <span class="sort-icon"></span></th>
-              <th data-sort="elevation">Elevación <span class="sort-icon"></span></th>
-              <th></th>
+              <th scope="col" data-sort="date">Fecha <span class="sort-icon" aria-hidden="true"></span></th>
+              <th scope="col" data-sort="route">Ruta <span class="sort-icon" aria-hidden="true"></span></th>
+              <th scope="col" data-sort="distance">Distancia <span class="sort-icon" aria-hidden="true"></span></th>
+              <th scope="col" data-sort="duration">Duración <span class="sort-icon" aria-hidden="true"></span></th>
+              <th scope="col" data-sort="pace">Pace <span class="sort-icon" aria-hidden="true"></span></th>
+              <th scope="col" data-sort="hr">HR <span class="sort-icon" aria-hidden="true"></span></th>
+              <th scope="col" data-sort="elevation">Elevación <span class="sort-icon" aria-hidden="true"></span></th>
+              <th scope="col"><span class="visually-hidden">Acciones</span></th>
             </tr>
           </thead>
           <tbody id="activitiesBody">
-            <!-- Filled by JS -->
           </tbody>
         </table>
       </div>
@@ -138,57 +143,58 @@
   </div>
 
   <!-- Add Activity Modal -->
-  <div class="modal-overlay" id="modalOverlay">
+  <div class="modal-overlay" id="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal">
       <div class="modal-header">
-        <h3>Nueva Actividad</h3>
-        <button class="modal-close" id="modalClose">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+        <h3 id="modalTitle">Nueva Actividad</h3>
+        <button class="modal-close" id="modalClose" aria-label="Cerrar formulario">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <line x1="18" y1="6" x2="6" y2="18"/>
             <line x1="6" y1="6" x2="18" y2="18"/>
           </svg>
         </button>
       </div>
-      <form id="activityForm">
+      <form id="activityForm" novalidate>
         <div class="form-row">
           <div class="form-group">
             <label for="formDate">Fecha</label>
-            <input type="date" id="formDate" required>
+            <input type="date" id="formDate" required aria-required="true">
           </div>
           <div class="form-group">
             <label for="formRoute">Ruta</label>
-            <input type="text" id="formRoute" placeholder="Nombre de la ruta" required>
+            <input type="text" id="formRoute" placeholder="Nombre de la ruta" required aria-required="true">
           </div>
         </div>
         <div class="form-row">
           <div class="form-group">
             <label for="formDistance">Distancia (km)</label>
-            <input type="number" id="formDistance" step="0.1" min="0.1" placeholder="0.0" required>
+            <input type="number" id="formDistance" step="0.1" min="0.1" placeholder="0.0" required aria-required="true">
           </div>
           <div class="form-group">
             <label for="formDuration">Duración</label>
-            <input type="text" id="formDuration" placeholder="mm:ss o hh:mm:ss" required>
+            <input type="text" id="formDuration" placeholder="mm:ss o hh:mm:ss" required aria-required="true" pattern="^\d{1,2}:\d{2}(:\d{2})?$">
           </div>
         </div>
         <div class="form-row">
           <div class="form-group">
             <label for="formPace">Pace (/km)</label>
-            <input type="text" id="formPace" placeholder="m:ss" required>
+            <input type="text" id="formPace" placeholder="m:ss" required aria-required="true" pattern="^\d{1,2}:\d{2}$">
           </div>
           <div class="form-group">
             <label for="formHR">Heart Rate (bpm)</label>
-            <input type="number" id="formHR" min="40" max="220" placeholder="0" required>
+            <input type="number" id="formHR" min="40" max="220" placeholder="0" required aria-required="true">
           </div>
         </div>
         <div class="form-row">
           <div class="form-group">
             <label for="formElevation">Elevación (m)</label>
-            <input type="number" id="formElevation" min="0" placeholder="0" required>
+            <input type="number" id="formElevation" min="0" placeholder="0" required aria-required="true">
           </div>
           <div class="form-group"></div>
         </div>
+        <div id="formErrors" class="form-errors" role="alert" aria-live="assertive"></div>
         <button type="submit" class="form-submit">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <polyline points="20 6 9 17 4 12"/>
           </svg>
           Guardar Actividad
@@ -198,7 +204,7 @@
   </div>
 
   <!-- Toast notification -->
-  <div class="toast" id="toast"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="app.js"></script>
 </body>
