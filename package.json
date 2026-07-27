@@ -1,0 +1,13 @@
+{
+  "name": "running-dashboard",
+  "version": "1.0.0",
+  "description": "Running analytics dashboard with dark UI",
+  "main": "index.html",
+  "scripts": {
+    "start": "npx serve .",
+    "dev": "npx serve . -l 3000"
+  },
+  "keywords": ["running", "dashboard", "analytics"],
+  "author": "",
+  "license": "MIT"
+}
