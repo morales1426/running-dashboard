@@ -1,7 +1,7 @@
 // ============================================================
-// DATA
+// DATA — default activities (used if localStorage is empty)
 // ============================================================
-const activities = [
+const defaultActivities = [
   { date: '2026-07-15', route: 'Ruta del Parque', distance: 8.2, duration: '42:15', pace: '5:09', hr: 148, elevation: 85 },
   { date: '2026-07-14', route: 'Circuito urbano Norte', distance: 10.5, duration: '55:30', pace: '5:17', hr: 155, elevation: 120 },
   { date: '2026-07-13', route: 'Trail Montaña Verde', distance: 12.0, duration: '1:10:45', pace: '5:54', hr: 162, elevation: 340 },
@@ -16,41 +16,33 @@ const activities = [
   { date: '2026-07-04', route: 'Subida El Castillo', distance: 7.0, duration: '40:30', pace: '5:47', hr: 170, elevation: 280 },
 ];
 
-const weeklyData = [
-  { week: 'Lun', distance: 8.2, time: 42 },
-  { week: 'Mar', distance: 10.5, time: 55 },
-  { week: 'Mié', distance: 12.0, time: 70 },
-  { week: 'Jue', distance: 6.8, time: 34 },
-  { week: 'Vie', distance: 7.5, time: 37 },
-  { week: 'Sáb', distance: 5.0, time: 28 },
-  { week: 'Dom', distance: 9.3, time: 47 },
-];
+let activities = loadActivities();
+let currentSort = { field: null, asc: true };
+let currentPeriod = 'all';
 
-const hrZones = [
-  { zone: 'Zona 1', name: 'Recuperación', min: 90, max: 110, minutes: 25, color: '#40c4ff' },
-  { zone: 'Zona 2', name: 'Aeróbico', min: 110, max: 130, minutes: 45, color: '#00e676' },
-  { zone: 'Zona 3', name: 'Tempo', min: 130, max: 150, minutes: 60, color: '#ffd740' },
-  { zone: 'Zona 4', name: 'Umbral', min: 150, max: 170, minutes: 40, color: '#ff9100' },
-  { zone: 'Zona 5', name: 'VO2 Max', min: 170, max: 195, minutes: 15, color: '#ff5252' },
-];
+// ============================================================
+// LOCALSTORAGE
+// ============================================================
+function loadActivities() {
+  try {
+    const stored = localStorage.getItem('running_activities');
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch (e) { /* ignore */ }
+  return [...defaultActivities];
+}
 
-const paceDistribution = [
-  { range: '4:00-4:30', count: 3 },
-  { range: '4:30-5:00', count: 5 },
-  { range: '5:00-5:20', count: 8 },
-  { range: '5:20-5:40', count: 6 },
-  { range: '5:40-6:00', count: 4 },
-  { range: '6:00+', count: 2 },
-];
-
-const elevationProfile = [
-  10, 25, 40, 60, 80, 120, 180, 250, 310, 340, 320, 280, 240, 200, 180, 160, 140, 120, 100, 85, 70, 55, 40, 30, 20, 15, 10,
-];
+function saveActivities() {
+  localStorage.setItem('running_activities', JSON.stringify(activities));
+}
 
 // ============================================================
 // HELPERS
 // ============================================================
 function parseDuration(str) {
+  if (typeof str === 'number') return str;
   if (str.includes(':')) {
     const parts = str.split(':');
     if (parts.length === 3) return parseInt(parts[0]) * 60 + parseInt(parts[1]) + parseInt(parts[2]) / 60;
@@ -70,48 +62,102 @@ function formatDate(d) {
   return date.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
 }
 
+function formatDateLong(d) {
+  const date = new Date(d + 'T00:00:00');
+  return date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+function daysAgo(n) {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return d.toISOString().slice(0, 10);
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('visible');
+  setTimeout(() => t.classList.remove('visible'), 2500);
+}
+
 // ============================================================
-// SUMMARY CARDS
+// FILTER BY PERIOD
+// ============================================================
+function getFilteredActivities() {
+  if (currentPeriod === 'all') return [...activities];
+  const days = currentPeriod === 'week' ? 7 : 30;
+  const cutoff = daysAgo(days);
+  return activities.filter(a => a.date >= cutoff);
+}
+
+// ============================================================
+// SUMMARY CARDS (with animated counters)
 // ============================================================
 function renderSummaryCards() {
-  const totalDistance = activities.reduce((a, b) => a + b.distance, 0);
-  const totalTimeMin = activities.reduce((a, b) => a + parseDuration(b.duration), 0);
+  const filtered = getFilteredActivities();
+  if (filtered.length === 0) {
+    document.getElementById('summaryCards').innerHTML = '<p style="color:var(--text-muted);grid-column:1/-1;text-align:center;padding:40px 0;">No hay actividades en este período.</p>';
+    return;
+  }
+
+  const totalDistance = filtered.reduce((a, b) => a + b.distance, 0);
+  const totalTimeMin = filtered.reduce((a, b) => a + parseDuration(b.duration), 0);
   const avgPaceMin = totalTimeMin / totalDistance;
-  const avgHR = Math.round(activities.reduce((a, b) => a + b.hr, 0) / activities.length);
-  const totalElevation = activities.reduce((a, b) => a + b.elevation, 0);
-  const avgDistance = (totalDistance / activities.length).toFixed(1);
+  const avgHR = Math.round(filtered.reduce((a, b) => a + b.hr, 0) / filtered.length);
+  const avgDistance = (totalDistance / filtered.length).toFixed(1);
+
+  // Weekly goal: 50 km
+  const weeklyGoal = 50;
+  const distPercent = Math.min((totalDistance / weeklyGoal) * 100, 100);
 
   const cards = [
     {
       label: 'Distancia Total',
       value: totalDistance.toFixed(1) + ' km',
-      sub: `${activities.length} actividades`,
+      raw: totalDistance,
+      unit: ' km',
+      decimals: 1,
+      sub: `${filtered.length} actividades`,
       accent: 'var(--accent-green)',
       bgColor: 'rgba(0, 230, 118, 0.12)',
+      progress: distPercent,
+      color: '#00e676',
       icon: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#00e676" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>`
     },
     {
       label: 'Promedio Pace',
       value: formatMinutes(avgPaceMin) + ' /km',
+      raw: avgPaceMin,
+      unit: ' /km',
       sub: `Rango: 4:35 - 5:54`,
       accent: 'var(--accent-purple)',
       bgColor: 'rgba(124, 77, 255, 0.12)',
+      progress: Math.max(0, 100 - ((avgPaceMin - 4.5) / 2) * 100),
+      color: '#7c4dff',
       icon: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#7c4dff" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`
     },
     {
       label: 'Promedio HR',
       value: avgHR + ' bpm',
-      sub: `Máx: 175 bpm`,
+      raw: avgHR,
+      unit: ' bpm',
+      decimals: 0,
+      sub: `Máx: ${Math.max(...filtered.map(a => a.hr))} bpm`,
       accent: 'var(--accent-red)',
       bgColor: 'rgba(255, 82, 82, 0.12)',
+      progress: (avgHR / 190) * 100,
+      color: '#ff5252',
       icon: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#ff5252" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>`
     },
     {
       label: 'Tiempo Total',
       value: formatMinutes(totalTimeMin),
+      raw: totalTimeMin,
       sub: `${avgDistance} km promedio`,
       accent: 'var(--accent-blue)',
       bgColor: 'rgba(64, 196, 255, 0.12)',
+      progress: (totalTimeMin / 600) * 100,
+      color: '#40c4ff',
       icon: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#40c4ff" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`
     },
   ];
@@ -124,9 +170,19 @@ function renderSummaryCards() {
       </div>
       <div class="card-info">
         <div class="card-label">${c.label}</div>
-        <div class="card-value">${c.value}</div>
+        <div class="card-value" data-target="${c.raw}" data-unit="${c.unit || ''}" data-decimals="${c.decimals ?? 1}">${c.value}</div>
         <div class="card-sub positive">${c.sub}</div>
       </div>
+      <svg class="card-ring" viewBox="0 0 44 44" width="44" height="44">
+        <circle cx="22" cy="22" r="18" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="4"/>
+        <circle cx="22" cy="22" r="18" fill="none" stroke="${c.color}" stroke-width="4"
+          stroke-dasharray="${2 * Math.PI * 18}"
+          stroke-dashoffset="${2 * Math.PI * 18 * (1 - Math.min(c.progress, 100) / 100)}"
+          stroke-linecap="round"
+          transform="rotate(-90 22 22)"
+          style="transition: stroke-dashoffset 1s ease 0.5s;"
+        />
+      </svg>
     </div>
   `).join('');
 }
@@ -145,7 +201,7 @@ function getCanvasCtx(id) {
   return { ctx, w: rect.width, h: rect.height };
 }
 
-function drawGrid(ctx, w, h, left, right, top, bottom, rows, cols) {
+function drawGrid(ctx, w, h, left, right, top, bottom, rows) {
   ctx.strokeStyle = 'rgba(42,53,80,0.4)';
   ctx.lineWidth = 1;
   for (let i = 0; i <= rows; i++) {
@@ -155,57 +211,6 @@ function drawGrid(ctx, w, h, left, right, top, bottom, rows, cols) {
     ctx.lineTo(w - right, y);
     ctx.stroke();
   }
-}
-
-// ============================================================
-// WEEKLY CHART
-// ============================================================
-function drawWeeklyChart() {
-  const { ctx, w, h } = getCanvasCtx('weeklyChart');
-  const pad = { top: 20, right: 20, bottom: 40, left: 50 };
-  const chartW = w - pad.left - pad.right;
-  const chartH = h - pad.top - pad.bottom;
-  const maxDist = Math.max(...weeklyData.map(d => d.distance)) + 2;
-
-  drawGrid(ctx, w, h, pad.left, pad.right, pad.top, pad.bottom, 4, 0);
-
-  // Y axis labels
-  ctx.fillStyle = '#5a6478';
-  ctx.font = '11px -apple-system, sans-serif';
-  ctx.textAlign = 'right';
-  for (let i = 0; i <= 4; i++) {
-    const val = (maxDist * (1 - i / 4)).toFixed(0);
-    const y = pad.top + (i / 4) * chartH;
-    ctx.fillText(val + ' km', pad.left - 8, y + 4);
-  }
-
-  // Bars
-  const barW = chartW / weeklyData.length * 0.5;
-  const gap = chartW / weeklyData.length;
-
-  weeklyData.forEach((d, i) => {
-    const x = pad.left + i * gap + (gap - barW) / 2;
-    const barH = (d.distance / maxDist) * chartH;
-    const y = pad.top + chartH - barH;
-
-    // Gradient bar
-    const grad = ctx.createLinearGradient(x, y, x, pad.top + chartH);
-    grad.addColorStop(0, '#00e676');
-    grad.addColorStop(1, '#00e67633');
-    ctx.fillStyle = grad;
-    roundRect(ctx, x, y, barW, barH, 4);
-
-    // Time on top
-    ctx.fillStyle = '#f0f4ff';
-    ctx.font = 'bold 11px -apple-system, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(d.time + 'm', x + barW / 2, y - 6);
-
-    // Day label
-    ctx.fillStyle = '#8892a8';
-    ctx.font = '12px -apple-system, sans-serif';
-    ctx.fillText(d.week, x + barW / 2, h - pad.bottom + 20);
-  });
 }
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -224,9 +229,91 @@ function roundRect(ctx, x, y, w, h, r) {
 }
 
 // ============================================================
-// HR ZONES CHART (Donut)
+// WEEKLY CHART (with animation + tooltips)
 // ============================================================
-function drawHRZonesChart() {
+let weeklyAnimProgress = 0;
+
+function getWeeklyData() {
+  const filtered = getFilteredActivities();
+  const byDay = {};
+  const dayNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  // Initialize last 7 days
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const key = d.toISOString().slice(0, 10);
+    byDay[key] = { week: dayNames[d.getDay()], distance: 0, time: 0, count: 0 };
+  }
+  filtered.forEach(a => {
+    if (byDay[a.date]) {
+      byDay[a.date].distance += a.distance;
+      byDay[a.date].time += parseDuration(a.duration);
+      byDay[a.date].count++;
+    }
+  });
+  return Object.values(byDay);
+}
+
+function drawWeeklyChart(progress = 1) {
+  const { ctx, w, h } = getCanvasCtx('weeklyChart');
+  const data = getWeeklyData();
+  const pad = { top: 20, right: 20, bottom: 40, left: 50 };
+  const chartW = w - pad.left - pad.right;
+  const chartH = h - pad.top - pad.bottom;
+  const maxDist = Math.max(...data.map(d => d.distance), 1) + 2;
+
+  drawGrid(ctx, w, h, pad.left, pad.right, pad.top, pad.bottom, 4);
+
+  // Y axis labels
+  ctx.fillStyle = '#5a6478';
+  ctx.font = '11px -apple-system, sans-serif';
+  ctx.textAlign = 'right';
+  for (let i = 0; i <= 4; i++) {
+    const val = (maxDist * (1 - i / 4)).toFixed(0);
+    const y = pad.top + (i / 4) * chartH;
+    ctx.fillText(val + ' km', pad.left - 8, y + 4);
+  }
+
+  // Bars
+  const barW = chartW / data.length * 0.5;
+  const gap = chartW / data.length;
+
+  data.forEach((d, i) => {
+    const x = pad.left + i * gap + (gap - barW) / 2;
+    const barH = (d.distance / maxDist) * chartH * progress;
+    const y = pad.top + chartH - barH;
+
+    const grad = ctx.createLinearGradient(x, y, x, pad.top + chartH);
+    grad.addColorStop(0, '#00e676');
+    grad.addColorStop(1, '#00e67633');
+    ctx.fillStyle = grad;
+    roundRect(ctx, x, y, barW, barH, 4);
+
+    if (progress >= 0.95) {
+      ctx.fillStyle = '#f0f4ff';
+      ctx.font = 'bold 11px -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(Math.round(d.time) + 'm', x + barW / 2, y - 6);
+    }
+
+    ctx.fillStyle = '#8892a8';
+    ctx.font = '12px -apple-system, sans-serif';
+    ctx.fillText(d.week, x + barW / 2, h - pad.bottom + 20);
+  });
+
+  // Store data for tooltip
+  window._weeklyData = data;
+  window._weeklyPad = pad;
+  window._weeklyBarW = barW;
+  window._weeklyGap = gap;
+}
+
+// ============================================================
+// HR ZONES CHART (Donut — animated)
+// ============================================================
+let hrAnimProgress = 0;
+
+function drawHRZonesChart(progress = 1) {
   const { ctx, w, h } = getCanvasCtx('hrZonesChart');
   const total = hrZones.reduce((a, b) => a + b.minutes, 0);
   const cx = w * 0.35;
@@ -236,7 +323,7 @@ function drawHRZonesChart() {
   let startAngle = -Math.PI / 2;
 
   hrZones.forEach(z => {
-    const sweep = (z.minutes / total) * Math.PI * 2;
+    const sweep = (z.minutes / total) * Math.PI * 2 * progress;
     ctx.beginPath();
     ctx.arc(cx, cy, outerR, startAngle, startAngle + sweep);
     ctx.arc(cx, cy, innerR, startAngle + sweep, startAngle, true);
@@ -250,7 +337,7 @@ function drawHRZonesChart() {
   ctx.fillStyle = '#f0f4ff';
   ctx.font = 'bold 22px -apple-system, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(total + 'm', cx, cy - 2);
+  ctx.fillText(Math.round(total * progress) + 'm', cx, cy - 2);
   ctx.font = '11px -apple-system, sans-serif';
   ctx.fillStyle = '#8892a8';
   ctx.fillText('Total HR', cx, cy + 16);
@@ -270,7 +357,7 @@ function drawHRZonesChart() {
     ctx.fillText(z.name, lx + 16, ly + 25);
     ctx.fillStyle = '#f0f4ff';
     ctx.font = 'bold 13px -apple-system, sans-serif';
-    ctx.fillText(z.minutes + 'm', lx + 16, ly + 41);
+    ctx.fillText(Math.round(z.minutes * progress) + 'm', lx + 16, ly + 41);
     ctx.fillStyle = '#5a6478';
     ctx.font = '10px -apple-system, sans-serif';
     ctx.fillText(((z.minutes / total) * 100).toFixed(0) + '%', lx + 48, ly + 41);
@@ -279,9 +366,9 @@ function drawHRZonesChart() {
 }
 
 // ============================================================
-// PACE DISTRIBUTION CHART
+// PACE DISTRIBUTION CHART (with tooltips)
 // ============================================================
-function drawPaceChart() {
+function drawPaceChart(progress = 1) {
   const { ctx, w, h } = getCanvasCtx('paceChart');
   const pad = { top: 16, right: 16, bottom: 44, left: 36 };
   const chartW = w - pad.left - pad.right;
@@ -290,9 +377,8 @@ function drawPaceChart() {
   const barW = chartW / paceDistribution.length * 0.65;
   const gap = chartW / paceDistribution.length;
 
-  drawGrid(ctx, w, h, pad.left, pad.right, pad.top, pad.bottom, 3, 0);
+  drawGrid(ctx, w, h, pad.left, pad.right, pad.top, pad.bottom, 3);
 
-  // Y labels
   ctx.fillStyle = '#5a6478';
   ctx.font = '10px -apple-system, sans-serif';
   ctx.textAlign = 'right';
@@ -306,7 +392,7 @@ function drawPaceChart() {
 
   paceDistribution.forEach((d, i) => {
     const x = pad.left + i * gap + (gap - barW) / 2;
-    const barH = (d.count / maxCount) * chartH;
+    const barH = (d.count / maxCount) * chartH * progress;
     const y = pad.top + chartH - barH;
 
     const grad = ctx.createLinearGradient(x, y, x, pad.top + chartH);
@@ -315,13 +401,13 @@ function drawPaceChart() {
     ctx.fillStyle = grad;
     roundRect(ctx, x, y, barW, barH, 4);
 
-    // Count on top
-    ctx.fillStyle = '#f0f4ff';
-    ctx.font = 'bold 11px -apple-system, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(d.count, x + barW / 2, y - 6);
+    if (progress >= 0.95) {
+      ctx.fillStyle = '#f0f4ff';
+      ctx.font = 'bold 11px -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(d.count, x + barW / 2, y - 6);
+    }
 
-    // Range label
     ctx.fillStyle = '#8892a8';
     ctx.font = '10px -apple-system, sans-serif';
     ctx.save();
@@ -329,21 +415,25 @@ function drawPaceChart() {
     ctx.fillText(d.range, 0, 0);
     ctx.restore();
   });
+
+  window._paceData = paceDistribution;
+  window._pacePad = pad;
+  window._paceBarW = barW;
+  window._paceGap = gap;
 }
 
 // ============================================================
 // ELEVATION CHART
 // ============================================================
-function drawElevationChart() {
+function drawElevationChart(progress = 1) {
   const { ctx, w, h } = getCanvasCtx('elevationChart');
   const pad = { top: 16, right: 16, bottom: 30, left: 50 };
   const chartW = w - pad.left - pad.right;
   const chartH = h - pad.top - pad.bottom;
   const maxElev = Math.max(...elevationProfile) + 30;
 
-  drawGrid(ctx, w, h, pad.left, pad.right, pad.top, pad.bottom, 4, 0);
+  drawGrid(ctx, w, h, pad.left, pad.right, pad.top, pad.bottom, 4);
 
-  // Y labels
   ctx.fillStyle = '#5a6478';
   ctx.font = '10px -apple-system, sans-serif';
   ctx.textAlign = 'right';
@@ -353,10 +443,9 @@ function drawElevationChart() {
     ctx.fillText(val + 'm', pad.left - 8, y + 3);
   }
 
-  // Area fill
   const points = elevationProfile.map((v, i) => ({
     x: pad.left + (i / (elevationProfile.length - 1)) * chartW,
-    y: pad.top + chartH - (v / maxElev) * chartH,
+    y: pad.top + chartH - (v / maxElev) * chartH * progress,
   }));
 
   const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + chartH);
@@ -377,7 +466,6 @@ function drawElevationChart() {
   ctx.fillStyle = grad;
   ctx.fill();
 
-  // Line
   ctx.beginPath();
   ctx.moveTo(points[0].x, points[0].y);
   for (let i = 1; i < points.length; i++) {
@@ -390,29 +478,53 @@ function drawElevationChart() {
   ctx.lineWidth = 2.5;
   ctx.stroke();
 
-  // Peak marker
-  const peakIdx = elevationProfile.indexOf(Math.max(...elevationProfile));
-  const peak = points[peakIdx];
-  ctx.beginPath();
-  ctx.arc(peak.x, peak.y, 5, 0, Math.PI * 2);
-  ctx.fillStyle = '#ff9100';
-  ctx.fill();
-  ctx.strokeStyle = '#0a0e17';
-  ctx.lineWidth = 2;
-  ctx.stroke();
+  if (progress >= 0.95) {
+    const peakIdx = elevationProfile.indexOf(Math.max(...elevationProfile));
+    const peak = points[peakIdx];
+    ctx.beginPath();
+    ctx.arc(peak.x, peak.y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = '#ff9100';
+    ctx.fill();
+    ctx.strokeStyle = '#0a0e17';
+    ctx.lineWidth = 2;
+    ctx.stroke();
 
-  ctx.fillStyle = '#f0f4ff';
-  ctx.font = 'bold 11px -apple-system, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(elevationProfile[peakIdx] + 'm', peak.x, peak.y - 12);
+    ctx.fillStyle = '#f0f4ff';
+    ctx.font = 'bold 11px -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(elevationProfile[peakIdx] + 'm', peak.x, peak.y - 12);
+  }
+
+  window._elevPoints = points;
+  window._elevPad = pad;
 }
 
 // ============================================================
-// ACTIVITIES TABLE
+// TABLE with sorting
 // ============================================================
 function renderTable() {
+  const filtered = getFilteredActivities();
+  let sorted = [...filtered];
+
+  if (currentSort.field) {
+    sorted.sort((a, b) => {
+      let va = a[currentSort.field];
+      let vb = b[currentSort.field];
+      if (currentSort.field === 'duration' || currentSort.field === 'pace') {
+        va = parseDuration(va);
+        vb = parseDuration(vb);
+      } else if (typeof va === 'string') {
+        va = va.toLowerCase();
+        vb = vb.toLowerCase();
+      }
+      if (va < vb) return currentSort.asc ? -1 : 1;
+      if (va > vb) return currentSort.asc ? 1 : -1;
+      return 0;
+    });
+  }
+
   const tbody = document.getElementById('activitiesBody');
-  tbody.innerHTML = activities.map(a => `
+  tbody.innerHTML = sorted.map(a => `
     <tr>
       <td>${formatDate(a.date)}</td>
       <td><span class="route-name">${a.route}</span></td>
@@ -421,36 +533,282 @@ function renderTable() {
       <td><span class="pace-val">${a.pace} /km</span></td>
       <td><span class="hr-val">${a.hr} bpm</span></td>
       <td><span class="elev-val">+${a.elevation}m</span></td>
+      <td><button class="delete-btn" data-date="${a.date}" data-route="${a.route}" title="Eliminar">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="3 6 5 6 21 6"/>
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+        </svg>
+      </button></td>
     </tr>
   `).join('');
+
+  document.getElementById('activityCount').textContent = `${sorted.length} actividad${sorted.length !== 1 ? 'es' : ''}`;
+
+  // Bind delete buttons
+  document.querySelectorAll('.delete-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const date = btn.dataset.date;
+      const route = btn.dataset.route;
+      if (confirm(`¿Eliminar "${route}" del ${formatDate(date)}?`)) {
+        activities = activities.filter(a => !(a.date === date && a.route === route));
+        saveActivities();
+        renderAll();
+        showToast('Actividad eliminada');
+      }
+    });
+  });
+}
+
+// ============================================================
+// SORT TABLE HEADERS
+// ============================================================
+function initTableSort() {
+  document.querySelectorAll('.activities-table th[data-sort]').forEach(th => {
+    th.addEventListener('click', () => {
+      const field = th.dataset.sort;
+      if (currentSort.field === field) {
+        currentSort.asc = !currentSort.asc;
+      } else {
+        currentSort.field = field;
+        currentSort.asc = true;
+      }
+      // Update header classes
+      document.querySelectorAll('.activities-table th').forEach(h => {
+        h.classList.remove('sort-asc', 'sort-desc');
+      });
+      th.classList.add(currentSort.asc ? 'sort-asc' : 'sort-desc');
+      renderTable();
+    });
+  });
+}
+
+// ============================================================
+// TOOLTIPS on charts
+// ============================================================
+function initTooltips() {
+  // Weekly chart tooltip
+  const weeklyCanvas = document.getElementById('weeklyChart');
+  const weeklyTip = document.getElementById('weeklyTooltip');
+
+  weeklyCanvas.addEventListener('mousemove', (e) => {
+    const rect = weeklyCanvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const data = window._weeklyData;
+    const pad = window._weeklyPad;
+    const barW = window._weeklyBarW;
+    const gap = window._weeklyGap;
+
+    if (!data || !pad) return;
+
+    let found = false;
+    data.forEach((d, i) => {
+      const x = pad.left + i * gap + (gap - barW) / 2;
+      if (mx >= x && mx <= x + barW && my >= pad.top && my <= pad.top + (rect.height - pad.top - pad.bottom)) {
+        weeklyTip.innerHTML = `<div class="tt-label">${d.week}</div><div class="tt-value">${d.distance.toFixed(1)} km · ${Math.round(d.time)} min</div>`;
+        weeklyTip.style.left = (x + barW / 2) + 'px';
+        weeklyTip.style.top = (pad.top - 10) + 'px';
+        weeklyTip.style.transform = 'translate(-50%, -100%)';
+        weeklyTip.classList.add('visible');
+        found = true;
+      }
+    });
+    if (!found) weeklyTip.classList.remove('visible');
+  });
+
+  weeklyCanvas.addEventListener('mouseleave', () => {
+    weeklyTip.classList.remove('visible');
+  });
+
+  // Pace chart tooltip
+  const paceCanvas = document.getElementById('paceChart');
+  const paceTip = document.getElementById('paceTooltip');
+
+  paceCanvas.addEventListener('mousemove', (e) => {
+    const rect = paceCanvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const data = window._paceData;
+    const pad = window._pacePad;
+    const barW = window._paceBarW;
+    const gap = window._paceGap;
+
+    if (!data || !pad) return;
+
+    let found = false;
+    data.forEach((d, i) => {
+      const x = pad.left + i * gap + (gap - barW) / 2;
+      if (mx >= x && mx <= x + barW && my >= pad.top && my <= pad.top + (rect.height - pad.top - pad.bottom)) {
+        paceTip.innerHTML = `<div class="tt-label">${d.range} /km</div><div class="tt-value">${d.count} carreras</div>`;
+        paceTip.style.left = (x + barW / 2) + 'px';
+        paceTip.style.top = (pad.top - 10) + 'px';
+        paceTip.style.transform = 'translate(-50%, -100%)';
+        paceTip.classList.add('visible');
+        found = true;
+      }
+    });
+    if (!found) paceTip.classList.remove('visible');
+  });
+
+  paceCanvas.addEventListener('mouseleave', () => {
+    paceTip.classList.remove('visible');
+  });
+
+  // Elevation chart tooltip
+  const elevCanvas = document.getElementById('elevationChart');
+  const elevTip = document.getElementById('elevTooltip');
+
+  elevCanvas.addEventListener('mousemove', (e) => {
+    const rect = elevCanvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const points = window._elevPoints;
+    const pad = window._elevPad;
+
+    if (!points || !pad) return;
+
+    let closest = null;
+    let minDist = Infinity;
+    points.forEach((p, i) => {
+      const dist = Math.abs(p.x - mx);
+      if (dist < minDist) { minDist = dist; closest = { ...p, idx: i }; }
+    });
+
+    if (closest && minDist < 30) {
+      const km = ((closest.idx / (elevationProfile.length - 1)) * 15).toFixed(1);
+      elevTip.innerHTML = `<div class="tt-label">km ${km}</div><div class="tt-value">${elevationProfile[closest.idx]}m</div>`;
+      elevTip.style.left = closest.x + 'px';
+      elevTip.style.top = (closest.y - 10) + 'px';
+      elevTip.style.transform = 'translate(-50%, -100%)';
+      elevTip.classList.add('visible');
+    } else {
+      elevTip.classList.remove('visible');
+    }
+  });
+
+  elevCanvas.addEventListener('mouseleave', () => {
+    elevTip.classList.remove('visible');
+  });
+}
+
+// ============================================================
+// MODAL — Add Activity
+// ============================================================
+function initModal() {
+  const overlay = document.getElementById('modalOverlay');
+  const btnAdd = document.getElementById('addActivityBtn');
+  const btnClose = document.getElementById('modalClose');
+  const form = document.getElementById('activityForm');
+
+  // Set default date to today
+  document.getElementById('formDate').value = new Date().toISOString().slice(0, 10);
+
+  btnAdd.addEventListener('click', () => overlay.classList.add('active'));
+  btnClose.addEventListener('click', () => overlay.classList.remove('active'));
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) overlay.classList.remove('active');
+  });
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const newActivity = {
+      date: document.getElementById('formDate').value,
+      route: document.getElementById('formRoute').value.trim(),
+      distance: parseFloat(document.getElementById('formDistance').value),
+      duration: document.getElementById('formDuration').value.trim(),
+      pace: document.getElementById('formPace').value.trim(),
+      hr: parseInt(document.getElementById('formHR').value),
+      elevation: parseInt(document.getElementById('formElevation').value),
+    };
+
+    activities.unshift(newActivity);
+    activities.sort((a, b) => b.date.localeCompare(a.date));
+    saveActivities();
+    overlay.classList.remove('active');
+    form.reset();
+    document.getElementById('formDate').value = new Date().toISOString().slice(0, 10);
+    renderAll();
+    showToast('Actividad guardada');
+  });
 }
 
 // ============================================================
 // PERIOD SELECTOR
 // ============================================================
-document.querySelectorAll('.period-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
+function initPeriodSelector() {
+  document.querySelectorAll('.period-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentPeriod = btn.dataset.period;
+      renderAll();
+    });
   });
-});
+}
+
+// ============================================================
+// HEADER DATE
+// ============================================================
+function updateHeaderDate() {
+  const now = new Date();
+  const options = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+  document.getElementById('headerDate').textContent = now.toLocaleDateString('es-ES', options);
+}
+
+// ============================================================
+// ANIMATIONS
+// ============================================================
+function animateCharts() {
+  weeklyAnimProgress = 0;
+  hrAnimProgress = 0;
+
+  const duration = 800;
+  const start = performance.now();
+
+  function tick(now) {
+    const elapsed = now - start;
+    const t = Math.min(elapsed / duration, 1);
+    const ease = 1 - Math.pow(1 - t, 3); // easeOutCubic
+
+    weeklyAnimProgress = ease;
+    hrAnimProgress = ease;
+
+    drawWeeklyChart(ease);
+    drawHRZonesChart(ease);
+    drawPaceChart(ease);
+    drawElevationChart(ease);
+
+    if (t < 1) requestAnimationFrame(tick);
+  }
+
+  requestAnimationFrame(tick);
+}
+
+// ============================================================
+// RENDER ALL
+// ============================================================
+function renderAll() {
+  renderSummaryCards();
+  renderTable();
+  animateCharts();
+}
 
 // ============================================================
 // INIT
 // ============================================================
 function init() {
-  renderSummaryCards();
-  renderTable();
-  drawWeeklyChart();
-  drawHRZonesChart();
-  drawPaceChart();
-  drawElevationChart();
+  updateHeaderDate();
+  renderAll();
+  initTableSort();
+  initTooltips();
+  initModal();
+  initPeriodSelector();
 }
 
 window.addEventListener('load', init);
 window.addEventListener('resize', () => {
-  drawWeeklyChart();
-  drawHRZonesChart();
-  drawPaceChart();
-  drawElevationChart();
+  drawWeeklyChart(1);
+  drawHRZonesChart(1);
+  drawPaceChart(1);
+  drawElevationChart(1);
 });
